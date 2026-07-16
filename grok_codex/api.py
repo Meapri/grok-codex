@@ -1,4 +1,4 @@
-"""HTTP helpers for xAI OpenAI-compatible + Responses APIs (stdlib only)."""
+"""HTTP helpers for xAI (subscription OAuth or API key)."""
 
 from __future__ import annotations
 
@@ -37,14 +37,17 @@ def http_json(
 
 
 def auth_headers(*, session_id: str = "") -> Dict[str, str]:
-    key = auth.get_api_key()
-    if not key:
-        raise RuntimeError("XAI_API_KEY is not configured")
+    ctx = auth.resolve_auth()
+    if ctx.get("mode") == "subscription_oauth":
+        token = ctx["access_token"]
+    else:
+        token = ctx.get("api_key") or ""
+    if not token:
+        raise RuntimeError("xAI credentials missing")
     headers = {
-        "authorization": f"Bearer {key}",
+        "authorization": f"Bearer {token}",
         "content-type": "application/json",
     }
-    # Hermes insight: x-grok-conv-id enables prompt cache affinity on xAI.
     sid = session_id or os.getenv("XAI_SESSION_ID", "").strip() or str(uuid4())
     headers["x-grok-conv-id"] = sid
     return headers
@@ -66,7 +69,6 @@ def list_models_live(timeout: float = 30.0) -> List[Dict[str, Any]]:
 
 def chat_completions(body: Dict[str, Any], *, timeout: float = 120.0, session_id: str = "") -> Dict[str, Any]:
     url = f"{base_url()}/chat/completions"
-    # Avoid sending unknown reasoning params that some Grok models reject (Hermes issue notes).
     body = dict(body)
     body.pop("reasoningEffort", None)
     body.pop("reasoning_effort", None)
@@ -74,7 +76,6 @@ def chat_completions(body: Dict[str, Any], *, timeout: float = 120.0, session_id
 
 
 def responses_create(body: Dict[str, Any], *, timeout: float = 120.0, session_id: str = "") -> Dict[str, Any]:
-    """Optional Responses API path (Hermes uses this for Grok 4 reasoning)."""
     url = f"{base_url()}/responses"
     body = dict(body)
     body.pop("reasoningEffort", None)

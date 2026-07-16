@@ -95,3 +95,22 @@ def test_strips_reasoning_effort(monkeypatch, tmp_path):
         chat.run_chat({"prompt": "hi", "api_mode": "chat"})
     assert "reasoningEffort" not in (seen.get("body") or {})
     assert "x-grok-conv-id" in (seen.get("headers") or {})
+
+
+def test_oauth_status_empty(monkeypatch, tmp_path):
+    monkeypatch.setenv("GROK_CODEX_CONFIG_DIR", str(tmp_path / "cfg"))
+    from grok_codex import oauth_login
+
+    st = oauth_login.status()
+    assert st["logged_in"] is False
+
+
+def test_auth_prefers_oauth_token(monkeypatch, tmp_path):
+    monkeypatch.setenv("GROK_CODEX_CONFIG_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setenv("GROK_CODEX_AUTH_MODE", "subscription")
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+    from grok_codex import auth, oauth_login
+
+    monkeypatch.setattr(oauth_login, "resolve_access_token", lambda: "oauth-access-token")
+    ctx = auth.resolve_auth()
+    assert ctx["mode"] == "subscription_oauth"

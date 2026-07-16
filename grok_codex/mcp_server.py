@@ -6,7 +6,7 @@ import json
 import sys
 from typing import Any, Callable, Dict, List
 
-from . import __version__, auth, chat, models, response, security
+from . import __version__, auth, chat, models, oauth_login, response, security
 
 SERVER_NAME = "grok-codex"
 SERVER_VERSION = __version__
@@ -76,13 +76,38 @@ def tool_definitions() -> List[Dict[str, Any]]:
         },
         {
             "name": "grok_codex_chat",
-            "description": "Send a chat request to xai. Requires consent + API key.",
+            "description": "Chat with Grok. Prefers SuperGrok OAuth; falls back to XAI_API_KEY.",
             "inputSchema": CHAT_SCHEMA,
         },
         {
             "name": "grok_codex_list_models",
             "description": "List curated (and optionally live) models.",
             "inputSchema": LIST_MODELS_SCHEMA,
+        },
+
+        {
+            "name": "grok_codex_login_status",
+            "description": "SuperGrok / xAI OAuth login status (no secrets).",
+            "inputSchema": _empty_schema(),
+        },
+        {
+            "name": "grok_codex_login_start",
+            "description": "Start xAI device-code OAuth (SuperGrok / Premium+). Returns verification URL.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"open_browser": {"type": "boolean", "default": True}},
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "grok_codex_login_complete",
+            "description": "Poll until device authorization completes; saves tokens.",
+            "inputSchema": _empty_schema(),
+        },
+        {
+            "name": "grok_codex_logout",
+            "description": "Delete local SuperGrok OAuth tokens (does not revoke on xAI).",
+            "inputSchema": _empty_schema(),
         },
         {
             "name": "grok_codex_doctor",

@@ -1,6 +1,6 @@
 # Grok Codex
 
-**버전 0.1.0** · OpenAI **Codex Desktop / GUI**용 플러그인 + **MCP stdio** leaf.
+**버전 0.2.0** · OpenAI **Codex Desktop / GUI**용 플러그인 + **MCP stdio** leaf.
 
 xAI **Grok**를 Codex에서 직접 호출합니다. 오케스트레이션 플러그인의 leaf로 쓰기 좋게
 얇게 만들었습니다.
@@ -20,6 +20,22 @@ export XAI_API_KEY=xai-...
 
 python3 scripts/grok_codex_doctor.py
 ```
+
+
+## 구독 로그인 (SuperGrok / X Premium+)
+
+기본 인증은 **xAI device-code OAuth** (Hermes `xai-oauth`와 동일 패턴).
+
+```bash
+python3 scripts/grok_codex_consent.py grant --i-understand-and-consent
+python3 scripts/grok_codex_login.py interactive
+# 브라우저에서 accounts.x.ai 승인
+python3 scripts/grok_codex_login.py status
+```
+
+MCP: `grok_codex_login_start` → 브라우저 승인 → `grok_codex_login_complete`
+
+API 키 강제: `GROK_CODEX_AUTH_MODE=api_key` + `XAI_API_KEY`
 
 ## MCP 도구
 

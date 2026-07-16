@@ -13,7 +13,7 @@ import os
 from typing import Any, Dict, List
 from uuid import uuid4
 
-from . import api, models, response, security
+from . import api, auth, models, response, security
 
 DEFAULT_MODEL = models.DEFAULT_MODEL
 
@@ -111,6 +111,7 @@ def run_chat(arguments: Dict[str, Any]) -> Dict[str, Any]:
         }
         payload = api.responses_create(body, timeout=timeout, session_id=session_id)
         text = _extract_responses_text(payload)
+        auth_ctx = auth.resolve_auth()
         backend = "xai-responses"
     else:
         body = {
@@ -124,14 +125,23 @@ def run_chat(arguments: Dict[str, Any]) -> Dict[str, Any]:
         text = _extract_chat_text(payload)
         backend = "xai-chat-completions"
 
+    try:
+        auth_ctx = auth.resolve_auth()
+    except Exception:
+        auth_ctx = {}
     return {
         "text": text,
         "session_id": session_id,
+        "auth_mode": auth_ctx.get("mode"),
         **response.standard_fields(
             provider="xai",
-            backend=backend,
+            backend=backend + ("-oauth" if auth_ctx.get("mode") == "subscription_oauth" else ""),
             model=str(payload.get("model") or model),
             usage=_usage(payload),
-            diagnostics={"api_mode": api_mode, "session_id": session_id},
+            diagnostics={
+                "api_mode": api_mode,
+                "session_id": session_id,
+                "auth_mode": auth_ctx.get("mode"),
+            },
         ),
     }

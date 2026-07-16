@@ -1,4 +1,4 @@
-"""xAI API key auth (leaf). SuperGrok OAuth is intentionally out of scope for v0.1."""
+"""Auth: SuperGrok OAuth first, XAI_API_KEY fallback."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict
 
-from . import paths
+from . import oauth_login, paths
 
 API_KEY_ENV = "XAI_API_KEY"
 API_KEY_FILE = "api-key"
@@ -29,36 +29,62 @@ def get_api_key() -> str:
     return ""
 
 
+def prefer_subscription() -> bool:
+    raw = os.getenv("GROK_CODEX_AUTH_MODE", "subscription").strip().lower()
+    if raw in {"api_key", "key", "apikey"}:
+        return False
+    return True
+
+
+def resolve_auth() -> Dict[str, Any]:
+    if prefer_subscription():
+        token = oauth_login.resolve_access_token()
+        if token:
+            return {"mode": "subscription_oauth", "access_token": token, "source": "oauth-token.json"}
+    key = get_api_key()
+    if key:
+        return {
+            "mode": "api_key",
+            "api_key": key,
+            "source": API_KEY_ENV if os.getenv(API_KEY_ENV) else str(api_key_path()),
+        }
+    token = oauth_login.resolve_access_token()
+    if token:
+        return {"mode": "subscription_oauth", "access_token": token, "source": "oauth-token.json"}
+    raise RuntimeError(
+        "No xAI credentials. For SuperGrok: python3 scripts/grok_codex_login.py interactive "
+        f"or set {API_KEY_ENV}."
+    )
+
+
 def has_credentials() -> bool:
-    return bool(get_api_key())
-
-
-def save_api_key(key: str) -> Path:
-    key = (key or "").strip()
-    if not key:
-        raise ValueError("api key is empty")
-    path = api_key_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(key + "\n", encoding="utf-8")
     try:
-        path.chmod(0o600)
-    except OSError:
-        pass
-    return path
+        resolve_auth()
+        return True
+    except RuntimeError:
+        return False
 
 
 def status() -> Dict[str, Any]:
+    sub = oauth_login.status()
     key = get_api_key()
-    source = "none"
-    if os.getenv(API_KEY_ENV, "").strip():
-        source = API_KEY_ENV
-    elif api_key_path().is_file() and key:
-        source = str(api_key_path())
+    active = None
+    try:
+        active = resolve_auth()
+    except RuntimeError:
+        pass
+    configured = bool(sub.get("logged_in") or key)
     return {
-        "text": "xAI API key configured." if key else "No xAI API key.",
-        "configured": bool(key),
-        "credential_source": source,
+        "text": (
+            f"Auth ready ({active.get('mode')})."
+            if active
+            else "No credentials. SuperGrok OAuth or XAI_API_KEY."
+        ),
+        "configured": configured,
+        "active_mode": (active or {}).get("mode"),
+        "active_source": (active or {}).get("source"),
+        "subscription": sub,
         "api_key_present": bool(key),
-        "api_key_prefix": (key[:4] + "…") if len(key) > 8 else ("set" if key else ""),
-        "hint": f"export {API_KEY_ENV}=xai-... or write {api_key_path()}",
+        "prefer_subscription": prefer_subscription(),
+        "hint": "scripts/grok_codex_login.py interactive  |  GROK_CODEX_AUTH_MODE=subscription|api_key",
     }
